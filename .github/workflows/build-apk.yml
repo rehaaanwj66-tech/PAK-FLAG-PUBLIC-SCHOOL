@@ -24,17 +24,18 @@ jobs:
           fi
           PKG_PATH=$(find . -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG_PATH" ]; then
-            echo "ERROR: package.json repository mein nahi mili! Pehle app ki files upload karen."
+            echo "ERROR: package.json not found in repository."
             ls -la
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PKG_PATH")
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Using project directory: $PROJECT_DIR"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -54,13 +55,15 @@ jobs:
         working-directory: ${{ steps.locate.outputs.project_dir }}
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          if [ ! -f "capacitor.config.ts" ] && [ ! -f "capacitor.config.json" ]; then
-            npx cap init "PAK FLAG SCHOOL ERP" "pk.edu.pakflag.erp" --web-dir dist
-          fi
+          rm -f capacitor.config.ts
+          node -e "require('fs').writeFileSync('capacitor.config.json',JSON.stringify({appId:'pk.edu.pakflag.erp',appName:'PAK FLAG SCHOOL ERP',webDir:'dist',server:{androidScheme:'https'},android:{allowMixedContent:false,captureInput:true,webContentsDebuggingEnabled:false}},null,2));"
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
